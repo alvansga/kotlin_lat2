@@ -52,7 +52,9 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
 
         setContent {
-            Counter()
+            AppNavigation()
+//            LoginPage()
+//            Counter()
 //            ScaffoldExample()
 //            Preview()
 //            Column {
@@ -128,16 +130,16 @@ fun ScaffoldExample() {
         }},
         content = {
             innerPadding -> Column (
-            modifier = Modifier
-                .padding(innerPadding),
-                verticalArrangement = Arrangement.spacedBy(16.dp)
-        ) {
-            Column {
-                Text(text = "This is an example of a scaffold.")
-                LazyGrid(androidNameList)
-            }
+                modifier = Modifier
+                    .padding(innerPadding),
+                    verticalArrangement = Arrangement.spacedBy(16.dp)
+            ) {
+                Column {
+                    Text(text = "This is an example of a scaffold.")
+                    LazyGrid(androidNameList)
+                }
 
-        }
+            }
         }
 
     )
