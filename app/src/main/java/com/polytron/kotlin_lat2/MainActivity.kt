@@ -1,16 +1,21 @@
 package com.polytron.kotlin_lat2
 
+import android.content.Context
 import android.os.Bundle
+import android.util.Log
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.annotation.DrawableRes
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
@@ -22,37 +27,62 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.List
+import androidx.compose.material.icons.filled.Menu
+import androidx.compose.material.icons.outlined.List
+import androidx.compose.material.icons.rounded.Info
+import androidx.compose.material.icons.sharp.List
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.BottomAppBar
+import androidx.compose.material3.Button
 import androidx.compose.material3.Card
+import androidx.compose.material3.DrawerValue
 import androidx.compose.material3.ElevatedButton
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalDrawerSheet
+import androidx.compose.material3.ModalNavigationDrawer
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextField
 import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.rememberDrawerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.polytron.kotlin_lat2.models.Memo
+import com.polytron.kotlin_lat2.ui.theme.Kotlin_lat2Theme
+import com.polytron.kotlin_lat2.viewmodels.MemoViewModel
+import com.polytron.kotlin_lat2.views.MemoGridScreen
+import com.polytron.kotlin_lat2.views.MemoListScreen
+import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
         setContent {
-            AppNavigation()
+            MainContent()
+//            AppNavigation()
 //            LoginPage()
 //            Counter()
 //            ScaffoldExample()
@@ -65,6 +95,207 @@ class MainActivity : ComponentActivity() {
         }
     }
 }
+
+@Composable
+fun MainContent() {
+    val context = LocalContext.current
+    val sharedPreferences = context.getSharedPreferences("settings", Context.MODE_PRIVATE)
+    val isSystemInDarkTheme = isSystemInDarkTheme()
+    var isDarkTheme by remember {
+        mutableStateOf( sharedPreferences.getBoolean("DARK_MODE_PREF", isSystemInDarkTheme) )
+    }
+    val onDarkModeChange: (Boolean) -> Unit = {
+        isDarkTheme = it
+        sharedPreferences.edit().putBoolean("DARK_MODE_PREF", it).apply()
+    }
+    var useDynamicColors by remember {
+        mutableStateOf( false )
+    }
+
+    Kotlin_lat2Theme(
+        darkTheme = isDarkTheme,
+        dynamicColor = useDynamicColors,
+        ) {
+        Surface(
+            modifier = Modifier.fillMaxSize(),
+            color = MaterialTheme.colorScheme.background
+        ) {
+            MemoApp(
+                isDarkTheme = isDarkTheme,
+                useDynamicColors = useDynamicColors,
+                onToggleTheme = { onDarkModeChange(!isDarkTheme) },
+                onToggleDynamicColor = { useDynamicColors = !useDynamicColors }
+            )
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun MemoApp(
+    isDarkTheme: Boolean,
+    useDynamicColors: Boolean,
+    onToggleTheme: () -> Unit,
+    onToggleDynamicColor: () -> Unit
+) {
+    var isGridView by remember {
+        mutableStateOf(false)
+    }
+    var drawerState = rememberDrawerState(initialValue = DrawerValue.Closed)
+    val scope = rememberCoroutineScope()
+    val viewModel = MemoViewModel(LocalContext.current)
+    var showDialog by remember {
+        mutableStateOf(false)
+    }
+    var currentMemo by remember {
+        mutableStateOf<Memo?>(null)
+    }
+
+    ModalNavigationDrawer(
+        drawerState = drawerState,
+        drawerContent = {
+            ModalDrawerSheet {
+                Column(modifier = Modifier.padding(16.dp)) {
+                    Text("Settings", style = MaterialTheme.typography.titleMedium)
+                    Spacer(modifier = Modifier.height(16.dp))
+                    Row{
+                        Text("Dark Theme")
+                        Spacer(modifier = Modifier.weight(1f))
+                        Switch(checked = isDarkTheme, onCheckedChange = {onToggleTheme()})
+                    }
+                    Spacer(modifier = Modifier.height(8.dp))
+                    Row{
+                        Text("Dynamic Color")
+                        Spacer(modifier = Modifier.weight(1f))
+                        Switch(checked = useDynamicColors, onCheckedChange = {onToggleDynamicColor()})
+                    }
+                }
+            }
+        }
+    ){
+        Scaffold(
+            topBar = {
+                TopAppBar(
+                    title = { Text("Memo App") },
+                    navigationIcon = {
+                        IconButton(onClick = {scope.launch { drawerState.open() }}) {
+                            Icon(Icons.Default.Menu, contentDescription = "Menu")
+
+                        }
+                    },
+                    actions = {
+                        IconButton(onClick = { isGridView = !isGridView }) {
+                            Icon(
+                                imageVector = if (isGridView) Icons.Filled.List else Icons.Rounded.Info,
+                                contentDescription = if (isGridView) "Switch to List View" else "Switch to Grid View"
+                            )
+                        }
+                    })
+            },
+            floatingActionButton = {
+                FloatingActionButton(
+                    onClick = {
+                        currentMemo = null
+                        showDialog = true
+                    }
+                ) {
+                    Icon(Icons.Default.Add, contentDescription = "Add Memo")
+                }
+            }
+        ) {
+            paddingValues ->
+            Column (
+                modifier= Modifier
+                    .fillMaxSize()
+                    .padding(paddingValues)
+            ){
+                if (isGridView) {
+                    MemoGridScreen(
+                        viewModel = viewModel,
+                        onEdit = { memo ->
+                            showDialog = true
+                            currentMemo = memo
+                        },
+                        onDelete = {
+                            viewModel.deleteMemo(it)
+                        }
+                    )
+                } else {
+                    MemoListScreen(
+                        viewModel = viewModel,
+                        onEdit = { memo ->
+                            showDialog = true
+                            currentMemo = memo
+                        },
+                        onDelete = {
+                            viewModel.deleteMemo(it)
+                        }
+                    )
+                }
+            }
+        }
+
+        if(showDialog) {
+            MemoDialog (
+                memo = currentMemo,
+                onDismiss = { showDialog = false },
+                onSave = { memo ->
+                    Log.d("zra", "go here")
+                    if(currentMemo == null) {
+                        viewModel.addMemo( memo )
+                    } else {
+                        viewModel.updateMemo( memo )
+                    }
+                    showDialog = false
+                }
+            )
+        }
+    }
+
+}
+
+@Composable
+fun MemoDialog(memo: Memo?, onDismiss: () -> Unit, onSave: (Memo) -> Unit) {
+    var title by remember {
+        mutableStateOf(memo?.title ?: "")
+    }
+    var content by remember {
+        mutableStateOf( memo?.content ?: "")
+    }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(text = if(memo == null) "Add Memo" else "Edit Memo" ) },
+        text = {
+            Column {
+                TextField(
+                    value = title,
+                    onValueChange = { title = it },
+                    label = { Text(text = "Title")}
+                )
+                TextField(
+                    value = content,
+                    onValueChange = { content = it },
+                    label = { Text(text = "Content")}
+                )
+            }},
+        confirmButton = {
+            Button(onClick = {
+                onSave( Memo(title, content) )
+            }) {
+                Text("Save")
+            }
+        },
+        dismissButton = {
+            Button(onClick = {
+                Log.d("zra", "GO hereeee")
+                onDismiss()
+            }) {
+                Text(text = "Cancel")
+            }
+        })
+}
+
 
 var androidNameList = listOf(
     AndroidVersion(R.drawable.android6, "Marshmallow", "October 5, 2015"),
