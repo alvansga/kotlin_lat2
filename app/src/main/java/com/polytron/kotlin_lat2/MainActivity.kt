@@ -26,7 +26,9 @@ import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ViewList
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.GridView
 import androidx.compose.material.icons.filled.List
 import androidx.compose.material.icons.filled.Menu
 import androidx.compose.material.icons.outlined.List
@@ -186,7 +188,7 @@ fun MemoApp(
                     actions = {
                         IconButton(onClick = { isGridView = !isGridView }) {
                             Icon(
-                                imageVector = if (isGridView) Icons.Filled.List else Icons.Rounded.Info,
+                                imageVector = if (isGridView) Icons.AutoMirrored.Default.ViewList else Icons.Filled.GridView,
                                 contentDescription = if (isGridView) "Switch to List View" else "Switch to Grid View"
                             )
                         }
@@ -447,8 +449,26 @@ fun Counter() {
 
         Text(text = "Counter", fontSize = 30.sp)
         Text("$count", fontSize = 36.sp)
-        ElevatedButton(onClick = {count++}, ) {
+        ElevatedButton(
+            onClick = {
+                Log.d("zra", "initx = ${MainActivity.initX}")
+                Log.d("zra", "inity = ${MainActivity.initY}")
+                Log.d("zra", "initz = ${MainActivity.initZ}")
+                count++
+            },
+        ) {
             Text(text = "Count")
+        }
+        ElevatedButton(
+            onClick = {
+                MainActivity.calibrate = true
+                Log.d("zra", "initx = ${MainActivity.initX}")
+                Log.d("zra", "inity = ${MainActivity.initY}")
+                Log.d("zra", "initz = ${MainActivity.initZ}")
+                count++
+            },
+        ) {
+            Text(text = "Calibrate")
         }
     }
 }
