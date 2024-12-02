@@ -1,8 +1,14 @@
 package com.polytron.kotlin_lat2
 
 import android.content.Context
+import android.hardware.Sensor
+import android.hardware.SensorEvent
+import android.hardware.SensorEventListener
+import android.hardware.SensorManager
 import android.os.Bundle
+import android.os.SystemClock.sleep
 import android.util.Log
+import android.widget.TextView
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.annotation.DrawableRes
@@ -26,7 +32,10 @@ import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.List
+import androidx.compose.material.icons.automirrored.filled.ViewList
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.GridView
 import androidx.compose.material.icons.filled.List
 import androidx.compose.material.icons.filled.Menu
 import androidx.compose.material.icons.outlined.List
@@ -69,6 +78,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.core.content.ContextCompat
 import com.polytron.kotlin_lat2.models.Memo
 import com.polytron.kotlin_lat2.ui.theme.Kotlin_lat2Theme
 import com.polytron.kotlin_lat2.viewmodels.MemoViewModel
@@ -76,9 +86,31 @@ import com.polytron.kotlin_lat2.views.MemoGridScreen
 import com.polytron.kotlin_lat2.views.MemoListScreen
 import kotlinx.coroutines.launch
 
-class MainActivity : ComponentActivity() {
+class MainActivity : ComponentActivity(), SensorEventListener {
+    private var sensorGravity:Sensor? = null
+    private var sensor: Sensor? = null
+    private lateinit var sensorManager: SensorManager
+    private var resume: Boolean = false
+
+
+    override fun onResume() {
+        super.onResume()
+        sensorManager.registerListener(this, sensor, SensorManager.SENSOR_DELAY_NORMAL)
+        sensorManager.registerListener(this, sensorGravity, SensorManager.SENSOR_DELAY_NORMAL)
+        this.resume = true
+    }
+
+    override fun onPause() {
+        super.onPause()
+        sensorManager.unregisterListener(this)
+        this.resume = false
+    }
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+
+        sensorManager = getSystemService(Context.SENSOR_SERVICE) as SensorManager
+        sensor = sensorManager.getDefaultSensor(Sensor.TYPE_GYROSCOPE)
+        sensorGravity = sensorManager.getDefaultSensor(Sensor.TYPE_GRAVITY)
 
         setContent {
             MainContent()
@@ -93,6 +125,36 @@ class MainActivity : ComponentActivity() {
 //                LazyGrid(androidNameList)
 //            }
         }
+    }
+
+    override fun onSensorChanged(p0: SensorEvent?) {
+        if (p0 != null && resume) {
+            if (calibrate) {
+                initX = p0.values[0]*10000
+                initY = p0.values[1]*10000
+                initZ = p0.values[2]*10000
+                calibrate = false
+            }
+            if (p0.sensor.type == Sensor.TYPE_GYROSCOPE) {
+//                Log.d("zra", "gy: x=${p0.values[0]*10000}, y=${p0.values[1]*10000}, z=${p0.values[2]*10000}")
+//                sleep(1000)
+//                findViewById<TextView>(androidx.core.R.id.text2).text = p0.values[0].toString()
+            } else if (p0.sensor.type == Sensor.TYPE_GRAVITY) {
+                Log.d("zra", "gr: x=${p0.values[0]*10000 - initX!!}, y=${p0.values[1]*10000 - initY!!}, z=${p0.values[2]*10000 - initZ!!}")
+
+            }
+        }
+    }
+
+    override fun onAccuracyChanged(p0: Sensor?, p1: Int) {
+        return
+    }
+
+    companion object {
+        var initX:Float? = null
+        var initY:Float? = null
+        var initZ:Float? = null
+        var calibrate: Boolean = true
     }
 }
 
@@ -186,7 +248,7 @@ fun MemoApp(
                     actions = {
                         IconButton(onClick = { isGridView = !isGridView }) {
                             Icon(
-                                imageVector = if (isGridView) Icons.Filled.List else Icons.Rounded.Info,
+                                imageVector = if (isGridView) Icons.AutoMirrored.Default.ViewList else Icons.Filled.GridView,
                                 contentDescription = if (isGridView) "Switch to List View" else "Switch to Grid View"
                             )
                         }
@@ -295,7 +357,6 @@ fun MemoDialog(memo: Memo?, onDismiss: () -> Unit, onSave: (Memo) -> Unit) {
             }
         })
 }
-
 
 var androidNameList = listOf(
     AndroidVersion(R.drawable.android6, "Marshmallow", "October 5, 2015"),
@@ -447,8 +508,26 @@ fun Counter() {
 
         Text(text = "Counter", fontSize = 30.sp)
         Text("$count", fontSize = 36.sp)
-        ElevatedButton(onClick = {count++}, ) {
+        ElevatedButton(
+            onClick = {
+                Log.d("zra", "initx = ${MainActivity.initX}")
+                Log.d("zra", "inity = ${MainActivity.initY}")
+                Log.d("zra", "initz = ${MainActivity.initZ}")
+                count++
+            },
+        ) {
             Text(text = "Count")
+        }
+        ElevatedButton(
+            onClick = {
+                MainActivity.calibrate = true
+                Log.d("zra", "initx = ${MainActivity.initX}")
+                Log.d("zra", "inity = ${MainActivity.initY}")
+                Log.d("zra", "initz = ${MainActivity.initZ}")
+                count++
+            },
+        ) {
+            Text(text = "Calibrate")
         }
     }
 }
