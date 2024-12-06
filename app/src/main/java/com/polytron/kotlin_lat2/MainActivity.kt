@@ -451,9 +451,6 @@ fun Counter() {
         Text("$count", fontSize = 36.sp)
         ElevatedButton(
             onClick = {
-                Log.d("zra", "initx = ${MainActivity.initX}")
-                Log.d("zra", "inity = ${MainActivity.initY}")
-                Log.d("zra", "initz = ${MainActivity.initZ}")
                 count++
             },
         ) {
@@ -461,10 +458,6 @@ fun Counter() {
         }
         ElevatedButton(
             onClick = {
-                MainActivity.calibrate = true
-                Log.d("zra", "initx = ${MainActivity.initX}")
-                Log.d("zra", "inity = ${MainActivity.initY}")
-                Log.d("zra", "initz = ${MainActivity.initZ}")
                 count++
             },
         ) {
