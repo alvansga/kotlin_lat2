@@ -21,9 +21,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.modifier.modifierLocalConsumer
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.navigation.NavController
+import androidx.navigation.compose.rememberNavController
 import com.polytron.kotlin_lat2.R
 
 @Composable
@@ -31,38 +33,50 @@ fun HomeScreen(navController: NavController) {
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(MaterialTheme.colorScheme.primary),
+            .background(MaterialTheme.colorScheme.inversePrimary),
         contentAlignment = Alignment.Center
     ) {
         Column(
             verticalArrangement = Arrangement.spacedBy( 8.dp ),
             horizontalAlignment = Alignment.CenterHorizontally
         ){
-            Text(text = "Home", fontSize = 24.sp, style = MaterialTheme.typography.headlineLarge)
+            Text( "Home",
+                fontSize = 36.sp,
+                color = MaterialTheme.colorScheme.onPrimary,
+                style = MaterialTheme.typography.headlineLarge
+            )
             Card(
                 modifier = Modifier
                     .clickable {
                         navController.navigate("ledcontroller")
                     }
-
             ) {
                 Column(
                     horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy( 4.dp )
+                    verticalArrangement = Arrangement.spacedBy( 4.dp ),
+                    modifier = Modifier.background( MaterialTheme.colorScheme.onPrimary )
                 ) {
                     Image(
                        painter = painterResource( R.drawable.led ),
                         contentDescription = null,
                         modifier = Modifier
-                            .size( 100.dp )
-                            .padding( 10.dp )
+                            .size(100.dp)
+                            .padding(10.dp)
                     )
                     Text(
                         "LED Controller Screen",
-                        modifier = Modifier.padding(4.dp)
+                        color = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier
+                            .padding(4.dp)
                     )
                 }
             }
         }
     }
+}
+
+@Preview
+@Composable
+fun Preview() {
+    HomeScreen(rememberNavController())
 }
