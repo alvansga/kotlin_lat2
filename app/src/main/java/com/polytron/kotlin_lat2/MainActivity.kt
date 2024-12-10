@@ -5,6 +5,7 @@ import android.os.Bundle
 import android.util.Log
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
 import androidx.annotation.DrawableRes
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -71,6 +72,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.navigation.compose.rememberNavController
 import com.polytron.kotlin_lat2.models.Memo
 import com.polytron.kotlin_lat2.ui.theme.Kotlin_lat2Theme
 import com.polytron.kotlin_lat2.viewmodels.MemoViewModel
@@ -82,8 +84,12 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
+        enableEdgeToEdge()
         setContent {
-            MainContent()
+            Kotlin_lat2Theme {
+                Navigation()
+            }
+//            MainContent()
 //            AppNavigation()
 //            LoginPage()
 //            Counter()
@@ -467,7 +473,7 @@ fun Counter() {
 }
 
 
-@Preview
+@Preview(showBackground = true)
 @Composable
 fun Preview() {
 //    MessageCard(androidNameList[0])
@@ -477,7 +483,34 @@ fun Preview() {
 //        LazyGrid(androidNameList)
 //    }
 //    ScaffoldExample()
-    Counter()
+//    Counter()
+    Kotlin_lat2Theme {
+        HomeScreen( rememberNavController() )
+    }
+}
+
+@Preview(showBackground = true)
+@Composable
+fun ProfilePreview() {
+    Kotlin_lat2Theme {
+        ProfileScreen( rememberNavController(), "details" )
+    }
+}
+
+@Preview(showBackground = true)
+@Composable
+fun DetailsPreview() {
+//    MessageCard(androidNameList[0])
+//    Column {
+////        HorizontalList(androidNameList)
+////        VerticalList(androidNameList)
+//        LazyGrid(androidNameList)
+//    }
+//    ScaffoldExample()
+//    Counter()
+    Kotlin_lat2Theme {
+        DetailsScreen( rememberNavController(), "profile")
+    }
 }
 
 
