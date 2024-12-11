@@ -77,6 +77,6 @@ fun HomeScreen(navController: NavController) {
 
 @Preview
 @Composable
-fun Preview() {
+fun PreviewHomeScreen() {
     HomeScreen(rememberNavController())
 }
