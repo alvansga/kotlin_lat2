@@ -27,6 +27,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
@@ -41,6 +42,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -55,96 +57,94 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.navigation.compose.rememberNavController
 import com.polytron.kotlin_lat2.ui.theme.Kotlin_lat2Theme
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import java.io.PrintWriter
+import java.net.ServerSocket
+import java.net.Socket
 import kotlin.math.PI
 
 class MainActivity : ComponentActivity() {
+    private val TAG = "TCPServerApp"
+    private var serverSocket: ServerSocket? = null
+    private var clientSocket: Socket? = null
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
         setContent {
             // A surface container using the 'background' color from the theme
-//            MainApp()
-            GyrocscopeScreen()
+            // GyrocscopeScreen()
+            TCPServerScreen()
         }
 
     }
-}
 
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-fun MainApp() {
-    var isDark by remember{ mutableStateOf(false) }
-    var isDynamic by remember{ mutableStateOf(false) }
-    println("isDark: $isDark")
-    println("isDynamic: $isDynamic")
+    @Composable
+    fun TCPServerScreen() {
+        var x by remember { mutableStateOf("0") }
+        var y by remember { mutableStateOf("0") }
+        val scope = rememberCoroutineScope()
 
-    Kotlin_lat2Theme(
-        darkTheme = isDark,
-        dynamicColor = isDynamic
-    ) {
-        Scaffold(
-            modifier = Modifier.background( MaterialTheme.colorScheme.inversePrimary),
-            topBar = {
-                TopAppBar(
-                    colors = TopAppBarDefaults.topAppBarColors(
-                        containerColor = MaterialTheme.colorScheme.primary
-                    ),
-                    title = {
-                        Row (
-                            modifier = Modifier
-                                .fillMaxWidth(),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.SpaceEvenly
-                        ) {
-                            Box (
-                                modifier = Modifier
-                                    .clip(RoundedCornerShape(20.dp))
-                                    .background(MaterialTheme.colorScheme.tertiary)
-                                    .padding(start = 4.dp)
-                            ) {
-                                Row(
-                                    verticalAlignment = Alignment.CenterVertically,
-                                ) {
-                                    Text("Dark Mode",
-                                        color = MaterialTheme.colorScheme.onTertiary,
-                                        style = MaterialTheme.typography.titleMedium)
-                                    Switch(
-                                        checked = isDark,
-                                        onCheckedChange = { isDark = !isDark },
-                                        modifier = Modifier.padding(4.dp)
-                                    )
-                                }
-                            }
-                            Box (
-                                modifier = Modifier
-                                    .clip(RoundedCornerShape(20.dp))
-                                    .background(MaterialTheme.colorScheme.tertiary)
-                                    .padding(start = 4.dp)
-                            ) {
-                                Row(
-                                    verticalAlignment = Alignment.CenterVertically,
-                                ) {
-                                    Text("Dynamic Mode",
-                                        color = MaterialTheme.colorScheme.onTertiary,
-                                        style = MaterialTheme.typography.titleMedium)
-                                    Switch(
-                                        checked = isDynamic,
-                                        onCheckedChange = { isDynamic = !isDynamic },
-                                        modifier = Modifier.padding(4.dp)
-                                    )
-                                }
-                            }
-                        }
-                    }
-                )
-            }
-        ) { paddingValues ->
-            Box(
-                modifier = Modifier.padding(paddingValues)
-            ) {
-                Navigation()
+        Column(
+            modifier = Modifier.fillMaxSize().padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp)
+        ) {
+            Text("TCP Server (send coordinates to TV)")
+
+            OutlinedTextField(
+                value = x,
+                onValueChange = { x = it },
+                label = { Text("X coordinate") }
+            )
+            OutlinedTextField(
+                value = y,
+                onValueChange = { y = it },
+                label = { Text("Y coordinate") }
+            )
+
+            Button(onClick = {
+                val xi = x.toIntOrNull() ?: 0
+                val yi = y.toIntOrNull() ?: 0
+                scope.launch(Dispatchers.IO) {
+                    sendCoordinates(xi, yi)
+                }
+            }) {
+                Text("Send Coordinates")
             }
         }
+    }
+
+    // ---------------- TCP Server ----------------
+    private suspend fun sendCoordinates(x: Int, y: Int) {
+        try {
+            if (serverSocket == null) {
+                serverSocket = ServerSocket(12000)
+                Log.d(TAG, "Server started on port 12000")
+            }
+
+            if (clientSocket == null || clientSocket!!.isClosed) {
+                Log.d(TAG, "Waiting for client to connect...")
+                clientSocket = serverSocket!!.accept()
+                Log.d(TAG, "Client connected: ${clientSocket!!.inetAddress.hostAddress}")
+            }
+
+            val writer = PrintWriter(clientSocket!!.getOutputStream(), true)
+            val message = "$x,$y"
+            writer.println(message)
+            Log.d(TAG, "Sent: $message")
+
+        } catch (e: Exception) {
+            Log.e(TAG, "TCP server error: ${e.message}")
+            clientSocket?.close()
+            clientSocket = null
+        }
+    }
+
+    override fun onDestroy() {
+        super.onDestroy()
+        clientSocket?.close()
+        serverSocket?.close()
     }
 }
 
@@ -299,11 +299,6 @@ fun GyrocscopeScreen() {
     }
 }
 
-@Preview
-@Composable
-fun Preview() {
-    MainApp()
-}
 
 
 
