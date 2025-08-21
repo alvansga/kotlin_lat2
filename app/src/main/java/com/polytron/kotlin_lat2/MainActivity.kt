@@ -66,7 +66,9 @@ import kotlin.math.PI
 
 class MainActivity : ComponentActivity() {
     private val TAG = "TCPServerApp"
-    private var serverSocket: ServerSocket? = null
+    private val SERVER_IP = "192.168.1.107"
+    private val SERVER_PORT = 5000
+    // private var serverSocket: ServerSocket? = null
     private var clientSocket: Socket? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -74,11 +76,93 @@ class MainActivity : ComponentActivity() {
 
         setContent {
             // A surface container using the 'background' color from the theme
-            GyrocscopeScreen()
+//            TCPClientScreen("192.168.1.107", 5000)
+             GyrocscopeScreen()
 //            TCPServerScreen()
         }
 
     }
+
+    @Composable
+    fun TCPClientScreen(
+        serverIp: String,
+        serverPort: Int
+    ) {
+        val TAG = "TCPClientCompose"
+        val context = LocalContext.current
+        var x by remember { mutableStateOf("0") }
+        var y by remember { mutableStateOf("0") }
+        var status by remember { mutableStateOf("Disconnected") }
+
+        // TCP socket and writer references
+        val socketRef = remember { mutableStateOf<Socket?>(null) }
+        val writerRef = remember { mutableStateOf<PrintWriter?>(null) }
+
+        val scope = rememberCoroutineScope()
+
+        fun ensureConnected() {
+            if (socketRef.value == null || socketRef.value!!.isClosed) {
+                try {
+                    val socket = Socket(serverIp, serverPort)
+                    val writer = PrintWriter(socket.getOutputStream(), true)
+                    socketRef.value = socket
+                    writerRef.value = writer
+                    status = "Connected to $serverIp:$serverPort"
+                    Log.d(TAG, "TCP connected")
+                } catch (e: Exception) {
+                    status = "Connection failed: ${e.message}"
+                    socketRef.value = null
+                    writerRef.value = null
+                    Log.e(TAG, "Connection failed", e)
+                }
+            }
+        }
+
+        Column(
+            modifier = Modifier.fillMaxSize().padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp)
+        ) {
+            Text("TCP Client", style = MaterialTheme.typography.titleMedium)
+            Text("Status: $status")
+
+            OutlinedTextField(
+                value = x,
+                onValueChange = { x = it },
+                label = { Text("X Coordinate") }
+            )
+            OutlinedTextField(
+                value = y,
+                onValueChange = { y = it },
+                label = { Text("Y Coordinate") }
+            )
+
+            Button(onClick = {
+                val xi = x.toIntOrNull() ?: 0
+                val yi = y.toIntOrNull() ?: 0
+                scope.launch(Dispatchers.IO) {
+                    ensureConnected()
+                    writerRef.value?.println("$xi,$yi")
+                    Log.d(TAG, "Sent: $xi,$yi")
+                }
+            }) {
+                Text("Send")
+            }
+
+            Spacer(modifier = Modifier.height(16.dp))
+            Button(onClick = {
+                scope.launch(Dispatchers.IO) {
+                    writerRef.value?.close()
+                    socketRef.value?.close()
+                    writerRef.value = null
+                    socketRef.value = null
+                    status = "Disconnected"
+                }
+            }) {
+                Text("Disconnect")
+            }
+        }
+    }
+
 
     @Composable
     fun TCPServerScreen() {
@@ -117,34 +201,53 @@ class MainActivity : ComponentActivity() {
 
     // ---------------- TCP Server ----------------
     private suspend fun sendCoordinates(x: Int, y: Int) {
+        //tcp server
+        // try {
+        //     if (serverSocket == null) {
+        //         serverSocket = ServerSocket(12000)
+        //         Log.d(TAG, "Server started on port 12000")
+        //     }
+
+        //     if (clientSocket == null || clientSocket!!.isClosed) {
+        //         Log.d(TAG, "Waiting for client to connect...")
+        //         clientSocket = serverSocket!!.accept()
+        //         Log.d(TAG, "Client connected: ${clientSocket!!.inetAddress.hostAddress}")
+        //     }
+
+        //     val writer = PrintWriter(clientSocket!!.getOutputStream(), true)
+        //     val message = "$x,$y"
+        //     writer.println(message)
+        //     Log.d(TAG, "Sent: $message")
+
+        // } catch (e: Exception) {
+        //     Log.e(TAG, "TCP server error: ${e.message}")
+        //     clientSocket?.close()
+        //     clientSocket = null
+        // }
+
+        //tcp client
         try {
-            if (serverSocket == null) {
-                serverSocket = ServerSocket(12000)
-                Log.d(TAG, "Server started on port 12000")
-            }
-
             if (clientSocket == null || clientSocket!!.isClosed) {
-                Log.d(TAG, "Waiting for client to connect...")
-                clientSocket = serverSocket!!.accept()
-                Log.d(TAG, "Client connected: ${clientSocket!!.inetAddress.hostAddress}")
+                Log.d(TAG, "Connecting to server...")
+                clientSocket = Socket(SERVER_IP, SERVER_PORT)
+            } else {
+                Log.d(TAG, "Reusing existing socket")
             }
-
             val writer = PrintWriter(clientSocket!!.getOutputStream(), true)
             val message = "$x,$y"
             writer.println(message)
             Log.d(TAG, "Sent: $message")
-
         } catch (e: Exception) {
-            Log.e(TAG, "TCP server error: ${e.message}")
-            clientSocket?.close()
-            clientSocket = null
+            Log.e(TAG, "Send failed: ${e.message}")
+            clientSocket?.close() // close after sending
+            clientSocket = null // close after sending
         }
     }
 
     override fun onDestroy() {
         super.onDestroy()
         clientSocket?.close()
-        serverSocket?.close()
+//        serverSocket?.close()
     }
 
     @Composable
@@ -248,11 +351,11 @@ class MainActivity : ComponentActivity() {
                             if (y_pos < 0) y_pos = 0
                             else if (y_pos > 360) y_pos = 360
 
-                            scope.launch(Dispatchers.IO) {
-                                Log.d("zra", "x_pos: $x_pos, y_pos: $y_pos, scale to 1920x1080 = ${x_pos * 3}, ${y_pos * 3}")
-                                
-                                sendCoordinates(x_pos*3, y_pos*3)
-                            }
+                           scope.launch(Dispatchers.IO) {
+                               Log.d("zra", "x_pos: $x_pos, y_pos: $y_pos, scale to 1920x1080 = ${x_pos * 3}, ${y_pos * 3}")
+
+                               sendCoordinates(x_pos*3, y_pos*3)
+                           }
                         }
                     }
                 }
@@ -298,12 +401,23 @@ class MainActivity : ComponentActivity() {
                     onValueChange = { k = it } // atau newValue -> k = newValue
                 )
                 Button(onClick = {
+//                    val xi = x.toIntOrNull() ?: 0
+//                    val yi = y.toIntOrNull() ?: 0
+                    // Launch coroutine for network operation
                     scope.launch(Dispatchers.IO) {
-                        sendCoordinates(x_pos, y_pos)
+                        sendCoordinates(x_pos * 3, y_pos * 3)
                     }
                 }) {
-                    Text("Send")
+                    Text("Send manually")
                 }
+
+                // Button(onClick = {
+                //     scope.launch(Dispatchers.IO) {
+                //         sendCoordinates(x_pos, y_pos)
+                //     }
+                // }) {
+                //     Text("Send")
+                // }
                 Text("speed x:%d".format(x_speed))
                 Text("speed y:%d".format(y_speed))
                 Text("cursor x:%d".format(x_pos))
