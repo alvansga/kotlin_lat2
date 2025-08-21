@@ -74,8 +74,8 @@ class MainActivity : ComponentActivity() {
 
         setContent {
             // A surface container using the 'background' color from the theme
-            // GyrocscopeScreen()
-            TCPServerScreen()
+            GyrocscopeScreen()
+//            TCPServerScreen()
         }
 
     }
@@ -146,159 +146,167 @@ class MainActivity : ComponentActivity() {
         clientSocket?.close()
         serverSocket?.close()
     }
-}
 
-@Composable
-fun Rect360x240WithCircle(
-    x: Float? = null, // input in 0..360
-    y: Float? = null, // input in 0..240
-    modifier: Modifier = Modifier
-) {
-    val density = LocalDensity.current
-    val widthPx = 640f
-    val heightPx = 360f
-    val radius = 8f
-
-    // convert px to dp for Canvas size
-    val widthDp = with(density) { widthPx.toDp() }
-    val heightDp = with(density) { heightPx.toDp() }
-
-    Canvas(
-        modifier = modifier
-            .size(widthDp, heightDp)
-            .background(Color.White)
+    @Composable
+    fun Rect360x240WithCircle(
+        x: Float? = null, // input in 0..360
+        y: Float? = null, // input in 0..240
+        modifier: Modifier = Modifier
     ) {
-        // Draw rectangle outline
-        drawRect(
-            color = Color.Black,
-            size = size,
-            style = Stroke(width = 1f)
-        )
+        val density = LocalDensity.current
+        val widthPx = 640f
+        val heightPx = 360f
+        val radius = 8f
 
-        // Compute circle position (clamped to stay inside rectangle)
-        val circleX = x?.coerceIn(radius, widthPx - radius) ?: widthPx / 2f
-        val circleY = y?.coerceIn(radius, heightPx - radius) ?: heightPx / 2f
+        // convert px to dp for Canvas size
+        val widthDp = with(density) { widthPx.toDp() }
+        val heightDp = with(density) { heightPx.toDp() }
 
-        drawCircle(
-            color = Color.Red,
-            radius = radius,
-            center = Offset(circleX, circleY)
-        )
-    }
-}
+        Canvas(
+            modifier = modifier
+                .size(widthDp, heightDp)
+                .background(Color.White)
+        ) {
+            // Draw rectangle outline
+            drawRect(
+                color = Color.Black,
+                size = size,
+                style = Stroke(width = 1f)
+            )
 
-@Composable
-fun SliderMinimalExample(
-    sliderPosition: Float,
-    onValueChange: (Float) -> Unit
-) {
-    Column(
-        horizontalAlignment = Alignment.CenterHorizontally
-    ) {
-        Slider(
-            value = sliderPosition,
-            onValueChange = { newValue ->
-                onValueChange(newValue)
-                Log.d("zra", "sliderPosition: %.2f".format(newValue))
-            },
-//            valueRange = 0f..3f
-        )
-        Text(text = "K:${sliderPosition.toString()}")
-    }
-}
+            // Compute circle position (clamped to stay inside rectangle)
+            val circleX = x?.coerceIn(radius, widthPx - radius) ?: widthPx / 2f
+            val circleY = y?.coerceIn(radius, heightPx - radius) ?: heightPx / 2f
 
-@Composable
-fun GyrocscopeScreen() {
-    val context = LocalContext.current
-    val sensorManager = remember {
-        context.getSystemService(SensorManager::class.java)
-    }
-    val gyroscope = remember {
-        sensorManager?.getDefaultSensor(Sensor.TYPE_GYROSCOPE)
-    }
-
-    var x by remember { mutableStateOf(0f) }
-    var y by remember { mutableStateOf(0f) }
-    var z by remember { mutableStateOf(0f) }
-
-    var x_speed by remember { mutableStateOf(0) }
-    var y_speed by remember { mutableStateOf(0) }
-
-    var x_pos by remember { mutableStateOf(0) }
-    var y_pos by remember { mutableStateOf(0) }
-    var k by remember { mutableStateOf(0.3f) }
-
-    val rad2Deg = ( 180f / PI.toFloat() )
-
-    DisposableEffect(sensorManager, gyroscope) {
-        val listener = object : SensorEventListener {
-            override fun onSensorChanged(event: SensorEvent?) {
-                if (event != null) {
-                    if ( event.sensor.type == Sensor.TYPE_GYROSCOPE) {
-                        x = event.values[0] * rad2Deg
-                        y = event.values[1] * rad2Deg
-                        z = event.values[2] * rad2Deg
-                        x_speed += - (z * k).toInt()
-                        y_speed += - (x * k).toInt()
-                        x_pos += x_speed
-                        if (x_pos < 0) x_pos = 0
-                        else if (x_pos > 640) x_pos = 640
-                        y_pos += y_speed
-                        if (y_pos < 0) y_pos = 0
-                        else if (y_pos > 360) y_pos = 360
-                    }
-                }
-            }
-
-            override fun onAccuracyChanged(sensor: Sensor?, accuracy: Int) {}
-        }
-
-        gyroscope?.also {
-            sensorManager?.registerListener( listener, it, SensorManager.SENSOR_DELAY_NORMAL )
-        }
-
-        onDispose {
-            sensorManager?.unregisterListener( listener )
+            drawCircle(
+                color = Color.Red,
+                radius = radius,
+                center = Offset(circleX, circleY)
+            )
         }
     }
 
-    Box (
-        modifier = Modifier.fillMaxSize(),
-        contentAlignment = Alignment.Center
+    @Composable
+    fun SliderMinimalExample(
+        sliderPosition: Float,
+        onValueChange: (Float) -> Unit
     ) {
-        Column (
+        Column(
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            Text("Gyro Value")
-            Spacer(Modifier.height(16.dp))
-            Text("X:%.2f".format(x))
-            Text("Y:%.2f".format(y))
-            Text("Z:%.2f".format(z))
-            Button(onClick = {
-                x_speed = 0
-                y_speed = 0
-            }) {
-                Text("Calibrate")
-            }
-            Button(onClick = {
-                x_pos = 0
-                y_pos = 0
-            }) {
-                Text("Reset")
-            }
-            SliderMinimalExample(
-                sliderPosition = k,
-                onValueChange = {k = it} // atau newValue -> k = newValue
+            Slider(
+                value = sliderPosition,
+                onValueChange = { newValue ->
+                    onValueChange(newValue)
+                    Log.d("zra", "sliderPosition: %.2f".format(newValue))
+                },
+                //            valueRange = 0f..3f
             )
-            Text("speed x:%d".format(x_speed))
-            Text("speed y:%d".format(y_speed))
-            Text("cursor x:%d".format(x_pos))
-            Text("cursor y:%d".format(y_pos))
-            Rect360x240WithCircle(x_pos.toFloat(), y_pos.toFloat())
+            Text(text = "K:${sliderPosition.toString()}")
+        }
+    }
+
+    @Composable
+    fun GyrocscopeScreen() {
+        val scope = rememberCoroutineScope()
+
+        val context = LocalContext.current
+        val sensorManager = remember {
+            context.getSystemService(SensorManager::class.java)
+        }
+        val gyroscope = remember {
+            sensorManager?.getDefaultSensor(Sensor.TYPE_GYROSCOPE)
+        }
+
+        var x by remember { mutableStateOf(0f) }
+        var y by remember { mutableStateOf(0f) }
+        var z by remember { mutableStateOf(0f) }
+
+        var x_speed by remember { mutableStateOf(0) }
+        var y_speed by remember { mutableStateOf(0) }
+
+        var x_pos by remember { mutableStateOf(0) }
+        var y_pos by remember { mutableStateOf(0) }
+        var k by remember { mutableStateOf(0.3f) }
+
+        val rad2Deg = (180f / PI.toFloat())
+
+        DisposableEffect(sensorManager, gyroscope) {
+            val listener = object : SensorEventListener {
+                override fun onSensorChanged(event: SensorEvent?) {
+                    if (event != null) {
+                        if (event.sensor.type == Sensor.TYPE_GYROSCOPE) {
+                            x = event.values[0] * rad2Deg
+                            y = event.values[1] * rad2Deg
+                            z = event.values[2] * rad2Deg
+                            x_speed += -(z * k).toInt()
+                            y_speed += -(x * k).toInt()
+                            x_pos += x_speed
+                            if (x_pos < 0) x_pos = 0
+                            else if (x_pos > 640) x_pos = 640
+                            y_pos += y_speed
+                            if (y_pos < 0) y_pos = 0
+                            else if (y_pos > 360) y_pos = 360
+                        }
+                    }
+                }
+
+                override fun onAccuracyChanged(sensor: Sensor?, accuracy: Int) {}
+            }
+
+            gyroscope?.also {
+                sensorManager?.registerListener(listener, it, SensorManager.SENSOR_DELAY_NORMAL)
+            }
+
+            onDispose {
+                sensorManager?.unregisterListener(listener)
+            }
+        }
+
+        Box(
+            modifier = Modifier.fillMaxSize(),
+            contentAlignment = Alignment.Center
+        ) {
+            Column(
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
+                Text("Gyro Value")
+                Spacer(Modifier.height(16.dp))
+                Text("X:%.2f".format(x))
+                Text("Y:%.2f".format(y))
+                Text("Z:%.2f".format(z))
+                Button(onClick = {
+                    x_speed = 0
+                    y_speed = 0
+                }) {
+                    Text("Calibrate")
+                }
+                Button(onClick = {
+                    x_pos = 0
+                    y_pos = 0
+                }) {
+                    Text("Reset")
+                }
+                SliderMinimalExample(
+                    sliderPosition = k,
+                    onValueChange = { k = it } // atau newValue -> k = newValue
+                )
+                Button(onClick = {
+                    scope.launch(Dispatchers.IO) {
+                        sendCoordinates(x_pos, y_pos)
+                    }
+                }) {
+                    Text("Send")
+                }
+                Text("speed x:%d".format(x_speed))
+                Text("speed y:%d".format(y_speed))
+                Text("cursor x:%d".format(x_pos))
+                Text("cursor y:%d".format(y_pos))
+                Rect360x240WithCircle(x_pos.toFloat(), y_pos.toFloat())
+            }
         }
     }
 }
-
 
 
 
