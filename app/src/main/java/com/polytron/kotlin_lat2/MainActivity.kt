@@ -247,6 +247,12 @@ class MainActivity : ComponentActivity() {
                             y_pos += y_speed
                             if (y_pos < 0) y_pos = 0
                             else if (y_pos > 360) y_pos = 360
+
+                            scope.launch(Dispatchers.IO) {
+                                Log.d("zra", "x_pos: $x_pos, y_pos: $y_pos, scale to 1920x1080 = ${x_pos * 3}, ${y_pos * 3}")
+                                
+                                sendCoordinates(x_pos*3, y_pos*3)
+                            }
                         }
                     }
                 }
