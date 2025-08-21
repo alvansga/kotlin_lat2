@@ -91,7 +91,7 @@ class MainActivity : ComponentActivity() {
             startActivity(intent)
         } else {
             // Start overlay service
-            startService(Intent(this, OverlayService::class.java))
+            startService(Intent(this, OverlayServerService::class.java))
         }
 
         // Optionally finish activity to stay invisible
@@ -99,26 +99,28 @@ class MainActivity : ComponentActivity() {
     }
 }
 
-class OverlayService : Service() {
-    private val TAG = "OverlayService"
+class OverlayServerService : Service() {
 
     private lateinit var windowManager: WindowManager
     private lateinit var circleView: View
     private lateinit var params: WindowManager.LayoutParams
     private val mainHandler = Handler(Looper.getMainLooper())
-    private var clientThread: Thread? = null
+    private val TAG = "OverlayServerService"
+
+    private var serverThread: Thread? = null
+    private val SERVER_PORT = 5000
 
     override fun onCreate() {
         super.onCreate()
+        Log.d(TAG, "oncreate activity pointer")
         windowManager = getSystemService(WINDOW_SERVICE) as WindowManager
 
-        // Create red circle
+        // Create red circle overlay
         circleView = View(this).apply {
             layoutParams = WindowManager.LayoutParams(200, 200)
             background = ShapeDrawable(OvalShape()).apply { paint.color = Color.RED }
         }
 
-        // Initial params (top-left origin)
         params = WindowManager.LayoutParams(
             8, 8,
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O)
@@ -136,23 +138,20 @@ class OverlayService : Service() {
 
         windowManager.addView(circleView, params)
 
-        // Start TCP server to receive coordinates
-        startTcpClient()
+        startTcpServer()
     }
 
+    private fun startTcpServer() {
+        serverThread = Thread {
+            try {
+                val server = ServerSocket(SERVER_PORT)
+                Log.d(TAG, "TCP Server started on port $SERVER_PORT")
 
-    override fun onBind(intent: Intent?): IBinder? = null
+                while (!Thread.currentThread().isInterrupted) {
+                    val client: Socket = server.accept()
+                    Log.d(TAG, "Client connected: ${client.inetAddress.hostAddress}")
 
-    // ---------------- TCP Server ----------------
-    private fun startTcpClient() {
-        clientThread = Thread {
-            while (!Thread.currentThread().isInterrupted) {
-                try {
-                    Log.d(TAG, "Connecting to Python server...")
-                    val socket = Socket("192.168.1.103", 12000)
-                    Log.d(TAG, "Connected to server")
-
-                    val reader = BufferedReader(InputStreamReader(socket.getInputStream()))
+                    val reader = BufferedReader(InputStreamReader(client.getInputStream()))
                     var line: String?
 
                     while (reader.readLine().also { line = it } != null) {
@@ -165,17 +164,15 @@ class OverlayService : Service() {
                         }
                     }
 
-                    socket.close()
-                    Log.d(TAG, "Server disconnected, retrying in 5s")
-                    Thread.sleep(5000)
-
-                } catch (e: Exception) {
-                    Log.e(TAG, "Connection failed: ${e.message}, retrying in 5s")
-                    Thread.sleep(5000)
+                    Log.d(TAG, "Client disconnected: ${client.inetAddress.hostAddress}")
+                    client.close()
                 }
+                server.close()
+            } catch (e: Exception) {
+                Log.e(TAG, "Server error: ${e.message}")
             }
         }
-        clientThread?.start()
+        serverThread?.start()
     }
 
     private fun updateCirclePosition(x: Int, y: Int) {
@@ -198,10 +195,11 @@ class OverlayService : Service() {
 
     override fun onDestroy() {
         super.onDestroy()
-        clientThread?.interrupt()
+        serverThread?.interrupt()
         windowManager.removeView(circleView)
     }
 
+    override fun onBind(intent: Intent?): IBinder? = null
 }
 
 
