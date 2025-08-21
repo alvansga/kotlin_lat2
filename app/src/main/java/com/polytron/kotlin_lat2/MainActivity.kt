@@ -12,8 +12,11 @@ import android.hardware.SensorEventListener
 import android.hardware.SensorManager
 import android.os.Build
 import android.os.Bundle
+import android.os.Handler
 import android.os.IBinder
+import android.os.Looper
 import android.provider.Settings
+import android.util.DisplayMetrics
 import android.util.Log
 import android.view.Gravity
 import android.view.View
@@ -68,6 +71,10 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.navigation.compose.rememberNavController
 import com.polytron.kotlin_lat2.ui.theme.Kotlin_lat2Theme
+import java.io.BufferedReader
+import java.io.InputStreamReader
+import java.net.ServerSocket
+import java.net.Socket
 import kotlin.math.PI
 
 class MainActivity : ComponentActivity() {
@@ -93,24 +100,27 @@ class MainActivity : ComponentActivity() {
 }
 
 class OverlayService : Service() {
+    private val TAG = "OverlayService"
 
     private lateinit var windowManager: WindowManager
     private lateinit var circleView: View
+    private lateinit var params: WindowManager.LayoutParams
+    private val mainHandler = Handler(Looper.getMainLooper())
+    private var clientThread: Thread? = null
 
     override fun onCreate() {
         super.onCreate()
         windowManager = getSystemService(WINDOW_SERVICE) as WindowManager
 
-        // Create a red circular View
+        // Create red circle
         circleView = View(this).apply {
-            val sizePx = 200 // size in pixels
-            layoutParams = WindowManager.LayoutParams(sizePx, sizePx)
+            layoutParams = WindowManager.LayoutParams(200, 200)
             background = ShapeDrawable(OvalShape()).apply { paint.color = Color.RED }
         }
 
-        val params = WindowManager.LayoutParams(
-            8, // width in pixels
-            8   , // height in pixels
+        // Initial params (top-left origin)
+        params = WindowManager.LayoutParams(
+            8, 8,
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O)
                 WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
             else
@@ -119,28 +129,80 @@ class OverlayService : Service() {
                     WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
             PixelFormat.TRANSLUCENT
         ).apply {
-            gravity = Gravity.CENTER // always centered
+            gravity = Gravity.TOP or Gravity.START
+            x = 0
+            y = 0
         }
 
         windowManager.addView(circleView, params)
+
+        // Start TCP server to receive coordinates
+        startTcpClient()
+    }
+
+
+    override fun onBind(intent: Intent?): IBinder? = null
+
+    // ---------------- TCP Server ----------------
+    private fun startTcpClient() {
+        clientThread = Thread {
+            while (!Thread.currentThread().isInterrupted) {
+                try {
+                    Log.d(TAG, "Connecting to Python server...")
+                    val socket = Socket("192.168.1.106", 12000)
+                    Log.d(TAG, "Connected to server")
+
+                    val reader = BufferedReader(InputStreamReader(socket.getInputStream()))
+                    var line: String?
+
+                    while (reader.readLine().also { line = it } != null) {
+                        Log.d(TAG, "Received: $line")
+                        val parts = line!!.split(",")
+                        if (parts.size == 2) {
+                            val x = parts[0].toIntOrNull() ?: 0
+                            val y = parts[1].toIntOrNull() ?: 0
+                            updateCirclePosition(x, y)
+                        }
+                    }
+
+                    socket.close()
+                    Log.d(TAG, "Server disconnected, retrying in 5s")
+                    Thread.sleep(5000)
+
+                } catch (e: Exception) {
+                    Log.e(TAG, "Connection failed: ${e.message}, retrying in 5s")
+                    Thread.sleep(5000)
+                }
+            }
+        }
+        clientThread?.start()
+    }
+
+    private fun updateCirclePosition(x: Int, y: Int) {
+        mainHandler.post {
+            val displayMetrics = DisplayMetrics()
+            windowManager.defaultDisplay.getMetrics(displayMetrics)
+            val screenWidth = displayMetrics.widthPixels
+            val screenHeight = displayMetrics.heightPixels
+
+            val circleWidth = circleView.width.takeIf { it > 0 } ?: 200
+            val circleHeight = circleView.height.takeIf { it > 0 } ?: 200
+
+            params.x = x.coerceIn(0, screenWidth - circleWidth)
+            params.y = y.coerceIn(0, screenHeight - circleHeight)
+            params.gravity = Gravity.TOP or Gravity.START
+
+            windowManager.updateViewLayout(circleView, params)
+        }
     }
 
     override fun onDestroy() {
         super.onDestroy()
+        clientThread?.interrupt()
         windowManager.removeView(circleView)
     }
 
-    override fun onBind(intent: Intent?): IBinder? = null
 }
-
-//@Composable
-//fun FloatingCircleOverlay() {
-//    Box(
-//        modifier = Modifier
-//            .size(100.dp)
-//            .background(Color.Red, shape = CircleShape)
-//    )
-//}
 
 
 
