@@ -199,7 +199,7 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    // ---------------- TCP Server ----------------
+    // ---------------- TCP Client ----------------
     private suspend fun sendCoordinates(x: Int, y: Int) {
         //tcp server
         // try {
@@ -235,6 +235,25 @@ class MainActivity : ComponentActivity() {
             }
             val writer = PrintWriter(clientSocket!!.getOutputStream(), true)
             val message = "$x,$y"
+            writer.println(message)
+            Log.d(TAG, "Sent: $message")
+        } catch (e: Exception) {
+            Log.e(TAG, "Send failed: ${e.message}")
+            clientSocket?.close() // close after sending
+            clientSocket = null // close after sending
+        }
+    }
+
+    private suspend fun sendString( strData: String ) {
+        try {
+            if (clientSocket == null || clientSocket!!.isClosed) {
+                Log.d(TAG, "Connecting to server...")
+                clientSocket = Socket(SERVER_IP, SERVER_PORT)
+            } else {
+                Log.d(TAG, "Reusing existing socket")
+            }
+            val writer = PrintWriter(clientSocket!!.getOutputStream(), true)
+            val message = strData
             writer.println(message)
             Log.d(TAG, "Sent: $message")
         } catch (e: Exception) {
@@ -328,8 +347,8 @@ class MainActivity : ComponentActivity() {
         var x_speed by remember { mutableStateOf(0) }
         var y_speed by remember { mutableStateOf(0) }
 
-        var x_pos by remember { mutableStateOf(0) }
-        var y_pos by remember { mutableStateOf(0) }
+        var x_pos by remember { mutableStateOf(640 / 2) }
+        var y_pos by remember { mutableStateOf(360 / 2) }
         var k by remember { mutableStateOf(0.3f) }
 
         val rad2Deg = (180f / PI.toFloat())
@@ -387,6 +406,8 @@ class MainActivity : ComponentActivity() {
                 Button(onClick = {
                     x_speed = 0
                     y_speed = 0
+                    x_pos = 640 / 2
+                    y_pos = 360 / 2
                 }) {
                     Text("Calibrate")
                 }
@@ -401,28 +422,39 @@ class MainActivity : ComponentActivity() {
                     onValueChange = { k = it } // atau newValue -> k = newValue
                 )
                 Button(onClick = {
-//                    val xi = x.toIntOrNull() ?: 0
-//                    val yi = y.toIntOrNull() ?: 0
-                    // Launch coroutine for network operation
                     scope.launch(Dispatchers.IO) {
                         sendCoordinates(x_pos * 3, y_pos * 3)
                     }
                 }) {
-                    Text("Send manually")
+                    Text("Send")
                 }
 
-                // Button(onClick = {
-                //     scope.launch(Dispatchers.IO) {
-                //         sendCoordinates(x_pos, y_pos)
-                //     }
-                // }) {
-                //     Text("Send")
-                // }
                 Text("speed x:%d".format(x_speed))
                 Text("speed y:%d".format(y_speed))
                 Text("cursor x:%d".format(x_pos))
                 Text("cursor y:%d".format(y_pos))
                 Rect360x240WithCircle(x_pos.toFloat(), y_pos.toFloat())
+
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceEvenly
+                ){
+                    Button(onClick = {
+                        scope.launch(Dispatchers.IO) {
+                            sendString("left")
+                        }
+                    }) {
+                        Text("LEFT")
+                    }
+                    Button(onClick = {
+                        scope.launch(Dispatchers.IO) {
+                            sendString("right")
+                        }
+                    }) {
+                        Text("RIGHT")
+                    }
+                }
+
             }
         }
     }
