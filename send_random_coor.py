@@ -18,11 +18,16 @@ def main():
 
                 # Keep sending coordinates
                 while True:
-                    x = random.randint(0, 1000)
-                    y = random.randint(0, 600)
+                    x = 200 # random.randint(0, 1000)
+                    y = 200 #random.randint(0, 600)
+
                     message = f"{x},{y}\n"
-                    s.sendall(message.encode())
                     print(f"Sent: {x},{y}")
+                    s.sendall(message.encode())
+                    time.sleep(1)  # send every second
+
+                    message = f"left\n"
+                    print(f"Sent: left")
                     time.sleep(1)  # send every second
 
         except ConnectionRefusedError:
