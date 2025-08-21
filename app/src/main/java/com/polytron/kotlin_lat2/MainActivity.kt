@@ -149,7 +149,7 @@ class OverlayService : Service() {
             while (!Thread.currentThread().isInterrupted) {
                 try {
                     Log.d(TAG, "Connecting to Python server...")
-                    val socket = Socket("192.168.1.106", 12000)
+                    val socket = Socket("192.168.1.103", 12000)
                     Log.d(TAG, "Connected to server")
 
                     val reader = BufferedReader(InputStreamReader(socket.getInputStream()))
